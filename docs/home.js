@@ -12,15 +12,10 @@
       title: "Full White-Box Leaderboard",
       note: "Aggregated over full white-box attacks, defences, and completed model runs.",
     },
-    diffusion_videopure: {
-      cacheFile: "website_cache_diffusion_videopure.json",
-      title: "Diffusion Defences: VideoPure",
-      note: "All defences restricted to the same attacks, models and videos that VideoPure was evaluated on.",
-    },
-    diffusion_freqpure: {
+    white_box_diffusion: {
       cacheFile: "website_cache_diffusion_freqpure.json",
-      title: "Diffusion Defences: FreqPure",
-      note: "Across seven targeted attacks, all defences use the same models and videos evaluated by both FreqPure and VideoPure.",
+      title: "White-Box Leaderboard (Diffusion)",
+      note: "Compares VideoPure, FreqPure, and baseline defences on the same videos across seven targeted attacks.",
     },
   };
 

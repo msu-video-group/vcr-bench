@@ -48,7 +48,7 @@ body {
 }
 
 /* ── Leaderboard tabs ── */
-#leaderboardTabs ul { gap: 8px; }
+#leaderboardTabs ul { gap: 8px; padding-bottom: 8px; }
 #leaderboardTabs button { border: 1px solid #c8d9e8; background: #f5f9fc; color: #0f609b; font-weight: 600; }
 #leaderboardTabs button.is-active { background: #0f609b; color: #fff; border-color: #0f609b; }
 #leaderboardTracks ul { gap: 6px; border-bottom: none; }
