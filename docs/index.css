@@ -51,6 +51,9 @@ body {
 #leaderboardTabs ul { gap: 8px; }
 #leaderboardTabs button { border: 1px solid #c8d9e8; background: #f5f9fc; color: #0f609b; font-weight: 600; }
 #leaderboardTabs button.is-active { background: #0f609b; color: #fff; border-color: #0f609b; }
+#leaderboardTracks ul { gap: 6px; border-bottom: none; }
+#leaderboardTracks button { border: 1px solid #d9e2ea; background: #fff; color: #4a5b6c; font-weight: 500; }
+#leaderboardTracks button.is-active { background: #e8f1f8; color: #0f609b; border-color: #0f609b; }
 
 /* ── Leaderboard ── */
 .leaderboard-link {

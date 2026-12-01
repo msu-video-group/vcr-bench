@@ -169,15 +169,23 @@
   <div class="container is-max-desktop">
 
     <div style="display:flex; align-items:baseline; justify-content:center; gap:12px; margin-bottom:8px;">
-      <h2 class="title is-3 section-title" style="margin:0;">Full White-Box Leaderboard</h2>
+      <h2 id="leaderboardTitle" class="title is-3 section-title" style="margin:0;">Full White-Box Leaderboard</h2>
       <a href="./explorer.html" class="leaderboard-link">Open detailed explorer →</a>
     </div>
 
-    <p class="has-text-centered" style="color:#6b7c8f; font-size:15px; margin-bottom:20px;">
+    <p id="leaderboardNote" class="has-text-centered" style="color:#6b7c8f; font-size:15px; margin-bottom:20px;">
       Aggregated over full white-box attacks, defences, and completed model runs.
     </p>
 
-    <div id="leaderboardTabs" class="tabs is-centered" style="margin-bottom:0;">
+    <div id="leaderboardTracks" class="tabs is-centered is-small" style="margin-bottom:10px;">
+      <ul>
+        <li><button class="button is-small is-rounded" data-track="white_box">White-box</button></li>
+        <li><button class="button is-small is-rounded" data-track="diffusion_videopure">Diffusion: VideoPure</button></li>
+        <li><button class="button is-small is-rounded" data-track="diffusion_freqpure">Diffusion: FreqPure</button></li>
+      </ul>
+    </div>
+
+    <div id="leaderboardTabs" class="tabs is-centered" style="margin-bottom:16px;">
       <ul>
         <li data-view="attacks"><button class="button is-small is-rounded" data-view="attacks">Top Attacks</button></li>
         <li data-view="models"><button class="button is-small is-rounded" data-view="models">Top Models</button></li>

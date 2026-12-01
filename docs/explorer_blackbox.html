@@ -236,8 +236,7 @@
     // shared with the white-box page; only the precomputed cache file differs.
     window.EXPLORER_CONFIG = {
       dataRoot: "data",
-      cacheFile: "website_cache_blackbox.json",
-      defaultTargetMode: "untarget",
+      tracks: [{ id: "black_box", label: "Black-box", cacheFile: "website_cache_blackbox.json", targetMode: "untarget" }],
     };
   </script>
   <script src="./app.js"></script>

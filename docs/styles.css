@@ -113,6 +113,24 @@ button:hover {
   font-weight: 600;
 }
 
+.track-tabs {
+  gap: 0;
+}
+
+.tracklink {
+  background: #eef1f5;
+  border: 1px solid #d8dee7;
+  font-size: 15px;
+  padding: 9px 20px;
+}
+
+.tracklink.active {
+  background: #0b4c83;
+  border-color: #0b4c83;
+  color: #fff;
+  font-weight: 700;
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;

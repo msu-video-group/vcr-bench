@@ -3,12 +3,18 @@
   const APP_VERSION = "2026-05-25-vcr-full-white-box";
 
   // Per-page overrides, set inline in the explorer HTML before this script loads.
-  // Lets the same app drive multiple tracks (white-box, black-box, ...) that each
-  // share the "data" root but load a different precomputed cache file.
+  // The explorer drives multiple tracks (white-box, black-box, ...) that share the
+  // "data" root but load a different precomputed cache file. The active track is
+  // switched at runtime via the track tabs (see initTrackTabs).
   const EXPLORER_CONFIG = (typeof window !== "undefined" && window.EXPLORER_CONFIG) || {};
   const DEFAULT_DATA_ROOT = EXPLORER_CONFIG.dataRoot || "data";
-  const CACHE_FILE = EXPLORER_CONFIG.cacheFile || "website_cache.json";
-  const DEFAULT_TARGET_MODE = EXPLORER_CONFIG.defaultTargetMode || "all";
+  const TRACKS = EXPLORER_CONFIG.tracks || [
+    { id: "white_box", label: "White-box", cacheFile: "website_cache.json", targetMode: "all" },
+    { id: "black_box", label: "Black-box", cacheFile: "website_cache_blackbox.json", targetMode: "untarget" },
+    // Diffusion purifiers: every defence restricted to the same (attack, model, video) cells.
+    { id: "diffusion_videopure", label: "Diffusion: VideoPure", cacheFile: "website_cache_diffusion_videopure.json", targetMode: "target" },
+    { id: "diffusion_freqpure", label: "Diffusion: FreqPure", cacheFile: "website_cache_diffusion_freqpure.json", targetMode: "target" },
+  ];
 
   const METRIC_DIRECTIONS = {
     asr: "desc",
@@ -51,6 +57,7 @@
   ];
 
   const state = {
+    track: TRACKS[0],
     view: "attacks",
     runs: [],
     filteredRuns: [],
@@ -131,7 +138,7 @@
   }
 
   async function tryLoadCache(base) {
-    const url = `${base.replace(/\/+$/, "")}/${CACHE_FILE}`;
+    const url = `${base.replace(/\/+$/, "")}/${state.track.cacheFile}`;
     const data = await fetchJson(url);
     return { data, url };
   }
@@ -1203,18 +1210,43 @@
     return;
   }
 
+  function applyTrackTargetDefault() {
+    const targetSel = byId("targetMode");
+    const wanted = state.track.targetMode || "all";
+    if (targetSel && [...targetSel.options].some((o) => o.value === wanted)) {
+      targetSel.value = wanted;
+    }
+  }
+
+  function initTrackTabs() {
+    const host = byId("trackTabs");
+    if (!host) return;
+    host.innerHTML = TRACKS.map(
+      (t, i) =>
+        `<button class="tracklink${i === 0 ? " active" : ""}" data-track="${t.id}">${t.label}</button>`
+    ).join("");
+    host.querySelectorAll(".tracklink").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = TRACKS.find((t) => t.id === btn.dataset.track);
+        if (!next || next.id === state.track.id) return;
+        state.track = next;
+        host.querySelectorAll(".tracklink").forEach((b) => b.classList.toggle("active", b === btn));
+        applyTrackTargetDefault();
+        reloadData();
+      });
+    });
+  }
+
   function init() {
     console.log("[website] app version:", APP_VERSION);
     const title = document.title || "Adversarial Benchmark Explorer";
     document.title = `${title} (${APP_VERSION})`;
     setStatus(`app start ${APP_VERSION}`, "");
     initFromQuery();
-    const targetSel = byId("targetMode");
-    if (targetSel && [...targetSel.options].some((o) => o.value === DEFAULT_TARGET_MODE)) {
-      targetSel.value = DEFAULT_TARGET_MODE;
-    }
     setChartMetrics(["asr", "psnr", "ssim"]);
     initEvents();
+    initTrackTabs();
+    applyTrackTargetDefault();
     reloadData();
   }
 

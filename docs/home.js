@@ -2,6 +2,27 @@
   const tableBody = document.querySelector("#benchmarkTable tbody");
   const tableHead = document.querySelector("#benchmarkTable thead tr");
   const tabsEl   = document.querySelector("#leaderboardTabs");
+  const tracksEl = document.querySelector("#leaderboardTracks");
+  const titleEl  = document.querySelector("#leaderboardTitle");
+  const noteEl   = document.querySelector("#leaderboardNote");
+
+  const TRACKS = {
+    white_box: {
+      cacheFile: "website_cache.json",
+      title: "Full White-Box Leaderboard",
+      note: "Aggregated over full white-box attacks, defences, and completed model runs.",
+    },
+    diffusion_videopure: {
+      cacheFile: "website_cache_diffusion_videopure.json",
+      title: "Diffusion Defences: VideoPure",
+      note: "All defences restricted to the same attacks, models and videos that VideoPure was evaluated on.",
+    },
+    diffusion_freqpure: {
+      cacheFile: "website_cache_diffusion_freqpure.json",
+      title: "Diffusion Defences: FreqPure",
+      note: "Across seven targeted attacks, all defences use the same models and videos evaluated by both FreqPure and VideoPure.",
+    },
+  };
 
   const format = (value, digits = 3) => {
     if (value === null || value === undefined || Number.isNaN(value)) return "-";
@@ -78,8 +99,11 @@
   };
 
   let cache = null;
+  let currentView = "attacks";
+  const cacheByTrack = new Map();
 
   function renderTable(viewKey) {
+    if (!cache) return;
     const view = VIEWS[viewKey];
 
     const rows = aggregateRuns(cache.runs, view.keyFn).sort((a, b) => {
@@ -100,26 +124,45 @@
   }
 
   function setView(viewKey) {
+    currentView = viewKey;
     tabsEl.querySelectorAll("button").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.view === viewKey);
     });
     renderTable(viewKey);
   }
 
-  async function init() {
-    try {
-      const res = await fetch("./data/website_cache.json", { cache: "no-store" });
+  async function loadTrackCache(trackKey) {
+    if (!cacheByTrack.has(trackKey)) {
+      const res = await fetch(`./data/${TRACKS[trackKey].cacheFile}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      cache = await res.json();
+      cacheByTrack.set(trackKey, await res.json());
+    }
+    return cacheByTrack.get(trackKey);
+  }
 
-      tabsEl.querySelectorAll("button").forEach((btn) => {
-        btn.addEventListener("click", () => setView(btn.dataset.view));
-      });
-
-      setView("attacks");
+  async function setTrack(trackKey) {
+    const track = TRACKS[trackKey];
+    tracksEl.querySelectorAll("button").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.track === trackKey);
+    });
+    titleEl.textContent = track.title;
+    noteEl.textContent = track.note;
+    try {
+      cache = await loadTrackCache(trackKey);
+      setView(currentView);
     } catch (err) {
       tableBody.innerHTML = `<tr><td colspan="8">Failed to load benchmark data: ${err.message}</td></tr>`;
     }
+  }
+
+  function init() {
+    tabsEl.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => setView(btn.dataset.view));
+    });
+    tracksEl.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => setTrack(btn.dataset.track));
+    });
+    setTrack("white_box");
   }
 
   init();

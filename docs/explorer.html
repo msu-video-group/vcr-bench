@@ -3,17 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VCR Benchmark Full White Box Explorer</title>
+  <title>VCR Benchmark Explorer</title>
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
 </head>
 <body>
   <div class="container">
-    <h1>VCR Benchmark: Full White Box Explorer</h1>
+    <h1>VCR Benchmark Explorer</h1>
     <p class="sub">
-      Interactive GitHub Pages explorer for the ordinary full_white_box track.
+      Interactive GitHub Pages explorer. Switch tracks to compare the targeted
+      white-box sweep, the query-based black-box sweep, and the diffusion-defence
+      tracks (every defence restricted to the cells the diffusion purifier covers).
     </p>
+
+    <div class="tabs panel track-tabs" id="trackTabs"></div>
 
     <div class="panel">
       <h3>Data Settings</h3>
@@ -67,6 +71,7 @@
             <option value="dists">DISTS</option>
             <option value="vmaf">VMAF</option>
             <option value="mse">MSE</option>
+            <option value="query_count">Queries</option>
             <option value="clear_acc">Clear Accuracy (%)</option>
           </select>
         </div>
@@ -95,6 +100,7 @@
             <option value="dists">DISTS</option>
             <option value="vmaf">VMAF</option>
             <option value="mse">MSE</option>
+            <option value="query_count">Queries</option>
             <option value="mean_time_ms">Mean Time (ms)</option>
             <option value="mean_iterations">Mean Iterations</option>
           </select>

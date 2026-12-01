@@ -8,7 +8,6 @@ import shutil
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -29,6 +28,10 @@ class TrackConfig:
     cache_file: str
     default_results_root: str
     extra_mean_metrics: tuple[str, ...] = field(default_factory=tuple)
+    # Keep only the (attack, model, video) cells that every defence of the track has a
+    # result for, so defences that cover a subset of the sweep (e.g. the diffusion
+    # purifiers) are compared with the others on an identical video set.
+    common_cells_only: bool = False
 
 
 BASE_MEAN_METRICS = [
@@ -99,10 +102,71 @@ TRACKS: dict[str, TrackConfig] = {
         default_results_root="remote_results/autolaunch_blackbox_full/results",
         extra_mean_metrics=("query_count",),
     ),
+    # Diffusion purifiers cover fewer models (and freqpure fewer attacks) than the rest
+    # of the white-box sweep, so they get their own tracks restricted to common cells.
+    "diffusion_videopure": TrackConfig(
+        name="diffusion_videopure",
+        source_id="diffusion_videopure",
+        attacks=(
+            "amifgsm",
+            "ifgsm",
+            "mifgsm",
+            "korhonen_et_al",
+            "zhang_ssim",
+            "zhang_dists",
+            "zhang_lpips",
+            "stadv",
+        ),
+        defences=(
+            ("no_defence", "non-adaptive"),
+            ("crop_resize", "adaptive"),
+            ("flip", "adaptive"),
+            ("gaussian_blur", "adaptive"),
+            ("rotate", "adaptive"),
+            ("shuffle", "adaptive"),
+            ("temporal_median", "adaptive"),
+            ("diff_jpeg", "adaptive"),
+            ("videopure", "adaptive"),
+        ),
+        target_mode="target",
+        cache_file="website_cache_diffusion_videopure.json",
+        default_results_root="remote_results/autolaunch_full_white_box/results",
+        common_cells_only=True,
+    ),
+    "diffusion_freqpure": TrackConfig(
+        name="diffusion_freqpure",
+        source_id="diffusion_freqpure",
+        # stadv has no freqpure results yet; zhang_lpips is partial (common cells only).
+        attacks=(
+            "amifgsm",
+            "ifgsm",
+            "mifgsm",
+            "korhonen_et_al",
+            "zhang_ssim",
+            "zhang_dists",
+            "zhang_lpips",
+        ),
+        defences=(
+            ("no_defence", "non-adaptive"),
+            ("crop_resize", "adaptive"),
+            ("flip", "adaptive"),
+            ("gaussian_blur", "adaptive"),
+            ("rotate", "adaptive"),
+            ("shuffle", "adaptive"),
+            ("temporal_median", "adaptive"),
+            ("diff_jpeg", "adaptive"),
+            ("videopure", "adaptive"),
+            ("freqpure", "adaptive"),
+        ),
+        target_mode="target",
+        cache_file="website_cache_diffusion_freqpure.json",
+        default_results_root="remote_results/autolaunch_full_white_box/results",
+        common_cells_only=True,
+    ),
 }
 
 
-def parse_float(value: object) -> Optional[float]:
+def parse_float(value: object) -> float | None:
     if value is None:
         return None
     text = str(value).strip()
@@ -128,7 +192,7 @@ def write_csv_rows(path: Path, rows: list[dict[str, str]], fieldnames: list[str]
         writer.writerows(rows)
 
 
-def mean_of(rows: list[dict[str, str]], col: str) -> Optional[float]:
+def mean_of(rows: list[dict[str, str]], col: str) -> float | None:
     vals = [parse_float(row.get(col)) for row in rows]
     nums = [value for value in vals if value is not None]
     if not nums:
@@ -157,6 +221,47 @@ def compute_counts_from_rows(rows: list[dict[str, str]]) -> dict[str, float]:
         "clear_correct": float(clear_correct),
         "target_success": float(target_success),
         "attacked_success": float(attacked_success),
+    }
+
+
+def compute_log_row_from_rows(rows: list[dict[str, str]]) -> dict[str, object]:
+    """Recompute the run's summary log line from per-video rows.
+
+    Mirrors the attack CLI (vcr_bench/utils/eval/attack.py): success counts and means
+    are taken over clean-correct videos only, num_total over all rows.
+    """
+    clear_correct = attacked_success = target_success = 0
+    time_sum = iter_sum = vmaf_sum = psnr_sum = 0.0
+    psnr_count = 0
+    for row in rows:
+        gt_class = parse_float(row.get("gt_class"))
+        clear_class = parse_float(row.get("clear_class"))
+        attacked_class = parse_float(row.get("attacked_class"))
+        target_class = parse_float(row.get("target_class"))
+        if gt_class is None or clear_class is None or int(gt_class) != int(clear_class):
+            continue
+        clear_correct += 1
+        if attacked_class is not None and int(attacked_class) != int(clear_class):
+            attacked_success += 1
+        if target_class is not None and attacked_class is not None and int(target_class) >= 0:
+            target_success += int(int(target_class) == int(attacked_class))
+        time_sum += parse_float(row.get("time")) or 0.0
+        iter_sum += parse_float(row.get("iter_count")) or 0.0
+        vmaf_sum += parse_float(row.get("vmaf")) or 0.0
+        psnr = parse_float(row.get("psnr"))
+        if psnr is not None:
+            psnr_sum += psnr
+            psnr_count += 1
+    denom = max(clear_correct, 1)
+    return {
+        "clear_correct": clear_correct,
+        "attacked_success": attacked_success,
+        "target_success": target_success,
+        "num_total": len(rows),
+        "mean_time": time_sum / denom,
+        "mean_iterations": iter_sum / denom,
+        "mean_psnr": psnr_sum / max(psnr_count, 1),
+        "mean_vmaf": vmaf_sum / denom,
     }
 
 
@@ -219,7 +324,7 @@ def build_run(
     num_total = float(len(rows)) if num_total is None or num_total <= 0 else num_total
 
     mean_metrics = list(BASE_MEAN_METRICS) + list(track.extra_mean_metrics)
-    metrics: dict[str, Optional[float]] = {}
+    metrics: dict[str, float | None] = {}
     for metric in mean_metrics:
         if metric == "eps":
             metrics[metric] = parse_float(log_row.get("eps"))
@@ -269,7 +374,99 @@ def build_run(
     }
 
 
+def write_cache(track: TrackConfig, out_data: Path, runs: list[dict[str, object]], stats: dict[str, object]) -> None:
+    cache = {
+        "schema_version": 1,
+        "track": track.name,
+        "generated_at": int(time.time()),
+        "results_root": out_data.name if track.common_cells_only else str(out_data),
+        "runs": runs,
+        "stats": stats,
+    }
+    out_data.mkdir(parents=True, exist_ok=True)
+    with (out_data / track.cache_file).open("w", encoding="utf-8") as handle:
+        json.dump(cache, handle, ensure_ascii=False, indent=2, allow_nan=False)
+
+
+def build_common_cells_site_data(track: TrackConfig, results_root: Path, out_data: Path) -> dict[str, object]:
+    """Build a track where every defence is evaluated on the same (attack, model, video) cells.
+
+    A (attack, model) pair is kept only if all defences of the track have it, and within
+    it only the videos present in every defence's CSV. Filtered CSVs are written out and
+    the run counts are recomputed from them, since the original log lines describe the
+    unfiltered runs.
+    """
+    out_root = out_data / track.name
+    if out_root.exists():
+        shutil.rmtree(out_root)
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    defence_names = [defence for defence, _ in track.defences]
+    # (attack, model) -> defence -> (folder, fieldnames, rows keyed by video_name)
+    cells: dict[tuple[str, str], dict[str, tuple[str, list[str], dict[str, dict[str, str]]]]] = {}
+    source_logs: dict[tuple[str, str], dict[str, str]] = {}
+    missing_folders = []
+    for attack in track.attacks:
+        for defence, adaptive in track.defences:
+            folder = attack_folder(track, attack, defence, adaptive)
+            src_folder = results_root / folder
+            if not src_folder.is_dir():
+                missing_folders.append(folder)
+                continue
+            log_path = src_folder / f"log_{folder}.csv"
+            if log_path.is_file():
+                for row in read_csv_rows(log_path):
+                    source_logs[(folder, (row.get("model") or "").strip())] = row
+            for csv_path in sorted(src_folder.glob("*.csv")):
+                if csv_path.name.startswith("log_"):
+                    continue
+                rows = read_csv_rows(csv_path)
+                if not rows:
+                    continue
+                by_video = {row["video_name"]: row for row in rows}
+                cells.setdefault((attack, csv_path.stem), {})[defence] = (folder, list(rows[0].keys()), by_video)
+
+    runs = []
+    dropped_pairs = []
+    for (attack, model), per_defence in sorted(cells.items()):
+        if len(per_defence) != len(defence_names):
+            dropped_pairs.append(f"{attack}|{model}")
+            continue
+        common_videos = sorted(set.intersection(*(set(entry[2]) for entry in per_defence.values())))
+        if not common_videos:
+            dropped_pairs.append(f"{attack}|{model}")
+            continue
+        for defence in defence_names:
+            folder, fieldnames, by_video = per_defence[defence]
+            rows = [by_video[video] for video in common_videos]
+            dst_csv = out_root / folder / f"{model}.csv"
+            write_csv_rows(dst_csv, rows, fieldnames)
+            source_log = source_logs.get((folder, model), {})
+            log_row = {
+                "model": model,
+                "attack": folder,
+                "eps": source_log.get("eps", ""),
+                "iter": source_log.get("iter", ""),
+                **compute_log_row_from_rows(rows),
+            }
+            runs.append(build_run(track, log_row, rows, str(dst_csv.relative_to(out_data))))
+
+    kept_pairs = len(runs) // max(len(defence_names), 1)
+    stats = {
+        "track": track.name,
+        "ordinary_folders": len(track.attacks) * len(track.defences),
+        "missing_folders": missing_folders,
+        "kept_pairs": kept_pairs,
+        "dropped_pairs": dropped_pairs,
+        "processed_runs": len(runs),
+    }
+    write_cache(track, out_data, runs, stats)
+    return stats
+
+
 def build_site_data(track: TrackConfig, results_root: Path, out_data: Path) -> dict[str, object]:
+    if track.common_cells_only:
+        return build_common_cells_site_data(track, results_root, out_data)
     expected_folders = ordinary_folders(track)
     out_root = out_data / track.name
     if out_root.exists():
@@ -327,26 +524,17 @@ def build_site_data(track: TrackConfig, results_root: Path, out_data: Path) -> d
             continue
         runs.append(build_run(track, log_row, rows, str(csv_path.relative_to(out_data))))
 
-    cache = {
-        "schema_version": 1,
+    stats = {
         "track": track.name,
-        "generated_at": int(time.time()),
-        "results_root": str(out_data),
-        "runs": runs,
-        "stats": {
-            "track": track.name,
-            "ordinary_folders": len(expected_folders),
-            "missing_folders": missing_folders,
-            "merged_log_rows": len(merged_rows),
-            "copied_csv": copied_csv,
-            "processed_runs": len(runs),
-            "missing_csv": missing_csv,
-        },
+        "ordinary_folders": len(expected_folders),
+        "missing_folders": missing_folders,
+        "merged_log_rows": len(merged_rows),
+        "copied_csv": copied_csv,
+        "processed_runs": len(runs),
+        "missing_csv": missing_csv,
     }
-    out_data.mkdir(parents=True, exist_ok=True)
-    with (out_data / track.cache_file).open("w", encoding="utf-8") as handle:
-        json.dump(cache, handle, ensure_ascii=False, indent=2, allow_nan=False)
-    return cache["stats"]
+    write_cache(track, out_data, runs, stats)
+    return stats
 
 
 def main() -> int:
