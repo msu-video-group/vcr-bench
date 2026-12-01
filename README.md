@@ -22,7 +22,8 @@
 **[Leaderboard](https://msu-video-group.github.io/vcr-bench/)** ·
 **[Quick start](#quick-start)** ·
 **[Docs](#docs)** ·
-**[Contributing](#contributing)**
+**[Contributing](#contributing)** ·
+**[Cite us](#cite-us)**
 
 </div>
 
@@ -356,6 +357,23 @@ Peak **allocated** GPU memory for a single Kinetics-400 video on one NVIDIA A100
    - Subclass the corresponding base in `vcr_bench/models/`, `vcr_bench/attacks/`, or `vcr_bench/defences/`.
    - Add a JSON preset under `configs/models/`, `configs/attacks/`, or `configs/defences/`.
 6. Open a PR with a short description of what changed and why.
+
+---
+
+## Cite us
+
+If you use VCR-Bench in your research, please cite our paper. [ACM Multimedia 2026](https://doi.org/10.1145/3767308.3834753)
+
+```bibtex
+@inproceedings{maksim2026vcr,
+  title = {{VCR-Bench}: A Modular Open-Source Benchmark for Video Classification Robustness},
+  author = {Plinskiy, Maksim and Gushchin, Aleksandr and Lavrushkin, Sergey and Vatolin, Dmitriy S and Antsiferova, Anastasia},
+  booktitle = {Proceedings of the 34th ACM International Conference on Multimedia},
+  pages = {17141--17146},
+  year = {2026},
+  doi = {10.1145/3767308.3834753}
+}
+```
 
 ---
 
